@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>History Revision: Two-Phase Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: #fdf6e3; font-family: 'Georgia', serif; }
+        .glass { background: white; border: 2px solid #8b5a2b; box-shadow: 8px 8px 0px #8b5a2b; }
+        .btn-choice { transition: all 0.2s; border: 2px solid #e2e8f0; cursor: pointer; }
+        .btn-choice:hover { border-color: #8b5a2b; background: #fffaf0; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-6">
+
+    <!-- SETTINGS -->
+    <div id="setup" class="max-w-md w-full glass p-8 rounded-lg text-center">
+        <h1 class="text-3xl font-bold text-amber-900 mb-2">History Master</h1>
+        <p class="text-sm text-amber-700 mb-6 font-bold uppercase tracking-widest">Phase 1: Spelling | Phase 2: Meanings</p>
+        <p class="mb-4 text-gray-700 font-bold">Timer per question:</p>
+        <div class="flex gap-2 mb-8">
+            <button onclick="setTimer(10)" class="flex-1 py-2 bg-stone-200 rounded hover:bg-stone-300 font-bold">10s</button>
+            <button onclick="setTimer(15)" class="flex-1 py-2 bg-stone-200 rounded hover:bg-stone-300 font-bold border-2 border-amber-700">15s</button>
+            <button onclick="setTimer(30)" class="flex-1 py-2 bg-stone-200 rounded hover:bg-stone-300 font-bold">30s</button>
+        </div>
+        <button onclick="startQuiz()" class="w-full py-4 bg-amber-800 text-white rounded font-bold hover:bg-amber-900 shadow-lg">START REVISION</button>
+    </div>
+
+    <!-- GAME -->
+    <div id="game" class="max-w-2xl w-full glass p-8 rounded-lg hidden">
+        <div class="flex justify-between items-center mb-2">
+            <span id="phase-indicator" class="px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-black uppercase">Phase 1: Spelling</span>
+            <span id="timer" class="text-2xl font-mono font-bold text-red-600">00s</span>
+        </div>
+        <div class="flex justify-between items-center mb-6">
+            <span id="counter" class="font-bold text-gray-500">Question 1 / 24</span>
+        </div>
+
+        <div class="w-full bg-gray-200 h-2 mb-8 rounded-full overflow-hidden">
+            <div id="timer-bar" class="bg-red-500 h-full transition-all duration-1000" style="width: 100%"></div>
+        </div>
+
+        <div id="quiz-content">
+            <h2 id="prompt-text" class="text-xl font-bold text-gray-800 mb-6 text-center">Which is the correct spelling?</h2>
+            <div id="options-grid" class="grid grid-cols-1 gap-3"></div>
+        </div>
+
+        <div id="msg" class="mt-8 p-4 rounded text-center font-bold hidden"></div>
+    </div>
+
+    <!-- RESULTS -->
+    <div id="results" class="max-w-md w-full glass p-10 rounded-lg hidden text-center">
+        <h2 class="text-4xl font-bold text-amber-900 mb-4">Revision Complete!</h2>
+        <p id="score" class="text-2xl mb-8 text-gray-700"></p>
+        <button onclick="location.reload()" class="w-full py-3 bg-amber-800 text-white rounded font-bold shadow-md hover:bg-amber-900">RESTART QUIZ</button>
+    </div>
+
+    <script>
+        const words = [
+            { w: "Century", d: ["Centuary", "Sentury"], m: "A period of 100 years." },
+            { w: "Inference", d: ["Inferance", "Inferrence"], m: "A conclusion reached based on evidence." },
+            { w: "Reliable", d: ["Relyable", "Reliabull"], m: "Trustworthy and consistent." },
+            { w: "Provenance", d: ["Provinance", "Provenence"], m: "The origin or history of a source." },
+            { w: "Primary sources", d: ["Primery sources", "Primary sourses"], m: "First-hand accounts from the time." },
+            { w: "Secondary sources", d: ["Secondery sources", "Secoundary sources"], m: "Information created later by someone not there." },
+            { w: "Artefact", d: ["Artifact", "Artefackt"], m: "A human-made object of historical interest." },
+            { w: "Anachronism", d: ["Anacronism", "Annachronism"], m: "Something placed in the wrong time period." },
+            { w: "Chronology", d: ["Cronology", "Chronollogy"], m: "The order of events in time." },
+            { w: "Plebeians", d: ["Plebians", "Pleabians"], m: "Commoners in ancient Rome." },
+            { w: "Patricians", d: ["Patritians", "Patricions"], m: "Aristocrats/Noblemen in ancient Rome." },
+            { w: "Consul", d: ["Council", "Consull"], m: "One of two chief magistrates in Rome." },
+            { w: "Monarchy", d: ["Monarky", "Monarchie"], m: "Government ruled by a King or Queen." },
+            { w: "Republic", d: ["Reppublic", "Republick"], m: "State where power is held by people/elected reps." },
+            { w: "Empire", d: ["Empyre", "Ampire"], m: "An extensive group of states under a single authority." },
+            { w: "Decade", d: ["Deckade", "Decad"], m: "A period of 10 years." },
+            { w: "Bias", d: ["Biass", "Byas"], m: "Prejudice in favor of or against something." },
+            { w: "Legacy", d: ["Legasy", "Legacye"], m: "Something handed down from the past." },
+            { w: "Senate", d: ["Sennet", "Sennate"], m: "The state council of the ancient Roman republic." },
+            { w: "Vote", d: ["Voat", "Voute"], m: "A formal indication of a choice between candidates." },
+            { w: "Slavery", d: ["Slaverry", "Slavary"], m: "The state of being owned by another person." },
+            { w: "Oral evidence", d: ["Orel evidence", "Oral evidance"], m: "Historical information passed by word of mouth." }
+        ];
+
+        let currentPhase = 1; // 1 = Spelling, 2 = Meaning
+        let queue = [];
+        let cur = 0;
+        let points = 0;
+        let timeLimit = 15;
+        let timeLeft = 15;
+        let clock;
+
+        function setTimer(s) {
+            timeLimit = s;
+            document.querySelectorAll('#setup button').forEach(b => b.classList.remove('border-2', 'border-amber-700'));
+            event.target.classList.add('border-2', 'border-amber-700');
+        }
+
+        function startQuiz() {
+            document.getElementById('setup').classList.add('hidden');
+            document.getElementById('game').classList.remove('hidden');
+            setupPhase();
+        }
+
+        function setupPhase() {
+            cur = 0;
+            // Shuffle unique queue for the phase
+            queue = [...words].sort(() => Math.random() - 0.5);
+            document.getElementById('phase-indicator').textContent = currentPhase === 1 ? "Phase 1: Spelling" : "Phase 2: Meanings";
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            clearInterval(clock);
+            timeLeft = timeLimit;
+            const item = queue[cur];
+            const optionsGrid = document.getElementById('options-grid');
+            const prompt = document.getElementById('prompt-text');
+            const msg = document.getElementById('msg');
+            
+            msg.classList.add('hidden');
+            optionsGrid.innerHTML = '';
+            document.getElementById('counter').textContent = `Question ${cur + 1} / ${queue.length}`;
+
+            if (currentPhase === 1) {
+                prompt.innerHTML = `<span class="text-sm font-normal text-gray-500 block">Find the correct spelling for:</span> "${item.m}"`;
+                const choices = [item.w, ...item.d].sort(() => Math.random() - 0.5);
+                choices.forEach(txt => createButton(txt, item.w, optionsGrid));
+            } else {
+                prompt.innerHTML = `<span class="text-sm font-normal text-gray-500 block">Find the correct meaning for:</span> "${item.w}"`;
+                const decoys = words.filter(x => x.w !== item.w).map(x => x.m).sort(() => Math.random() - 0.5).slice(0, 2);
+                const choices = [item.m, ...decoys].sort(() => Math.random() - 0.5);
+                choices.forEach(txt => createButton(txt, item.m, optionsGrid));
+            }
+
+            tick();
+            clock = setInterval(tick, 1000);
+        }
+
+        function createButton(text, correct, container) {
+            const b = document.createElement('button');
+            b.className = "btn-choice p-4 rounded-lg font-bold bg-white text-gray-700 text-left border-2";
+            b.textContent = text;
+            b.onclick = () => checkAnswer(text === correct, b);
+            container.appendChild(b);
+        }
+
+        function tick() {
+            document.getElementById('timer').textContent = `${timeLeft}s`;
+            document.getElementById('timer-bar').style.width = `${(timeLeft/timeLimit)*100}%`;
+            if(timeLeft <= 0) checkAnswer(false, null, "Time's up!");
+            timeLeft--;
+        }
+
+        function checkAnswer(isCorrect, btn, altMsg) {
+            clearInterval(clock);
+            const msg = document.getElementById('msg');
+            const buttons = document.querySelectorAll('#options-grid button');
+            buttons.forEach(b => b.disabled = true);
+
+            if (isCorrect) {
+                points++;
+                if(btn) btn.classList.add('bg-green-100', 'border-green-600', 'text-green-800');
+                msg.textContent = "✓ Correct!";
+                msg.className = "mt-8 p-4 rounded-lg text-center font-bold bg-green-100 text-green-800";
+            } else {
+                if(btn) btn.classList.add('bg-red-100', 'border-red-600', 'text-red-800');
+                const correctVal = currentPhase === 1 ? queue[cur].w : queue[cur].m;
+                msg.textContent = altMsg || `✗ Incorrect! Correct answer: ${correctVal}`;
+                msg.className = "mt-8 p-4 rounded-lg text-center font-bold bg-red-100 text-red-800";
+            }
+            
+            msg.classList.remove('hidden');
+
+            setTimeout(() => {
+                cur++;
+                if (cur < queue.length) {
+                    loadQuestion();
+                } else if (currentPhase === 1) {
+                    currentPhase = 2;
+                    alert("Phase 1 Complete! Moving to Phase 2: Meanings.");
+                    setupPhase();
+                } else {
+                    finishQuiz();
+                }
+            }, 2000);
+        }
+
+        function finishQuiz() {
+            document.getElementById('game').classList.add('hidden');
+            document.getElementById('results').classList.remove('hidden');
+            const totalQuestions = words.length * 2;
+            document.getElementById('score').textContent = `Total Score: ${points} / ${totalQuestions}`;
+        }
+    </script>
+</body>
+</html>
